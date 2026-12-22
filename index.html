@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>原声精读 · AI 大佬演讲学英语</title>
+  <meta name="description" content="精选 Sam Altman、Jensen Huang、Andrej Karpathy、Demis Hassabis、Fei-Fei Li、Geoffrey Hinton 等 AI 领袖原声演讲，同步中英双语字幕 + CET-4/6/雅思/NAWL/AI 词汇标色与动态词卡精读。" />
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 顶部导航栏 -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-badge">原声精读</span>
+        <span class="brand-title">AI 大佬演讲词汇室</span>
+      </div>
+      <nav class="topbar-actions">
+        <button id="btn-open-import" class="btn btn-ghost" type="button">
+          <span class="btn-icon">＋</span> 导入新演讲
+        </button>
+        <button id="btn-open-vocab-book" class="btn btn-primary-soft" type="button">
+          生词本 <span id="vocab-count-badge" class="count-pill">0</span>
+        </button>
+      </nav>
+    </header>
+
+    <!-- 演讲切换条 -->
+    <section class="speech-strip" aria-label="演讲列表">
+      <div id="speech-list" class="speech-list"></div>
+    </section>
+
+    <!-- 主体双栏工作台（移动端自动切为竖屏剧场单栏） -->
+    <main class="workspace">
+      <!-- 左侧：剧场播放器 + 实时字幕 + 同步动态词卡 -->
+      <section class="theater-col">
+        <div class="theater-card">
+          <!-- 复刻参考视频号顶部标题区 -->
+          <div class="theater-header">
+            <div class="theater-meta">
+              <span class="badge-live">原声精读</span>
+              <span id="meta-speaker" class="meta-text">Sam Altman</span>
+              <span class="meta-dot">·</span>
+              <span id="meta-year" class="meta-text">2025</span>
+              <span class="meta-dot">·</span>
+              <span id="meta-venue" class="meta-text">美国参议院</span>
+            </div>
+            <h1 id="speech-title" class="theater-title">加载中…</h1>
+            <p id="speech-meta-line" class="theater-subline">
+              原声 · 非 AI 配音 · 词表：CET-4 / CET-6 / IELTS / NAWL / AI
+            </p>
+          </div>
+
+          <!-- 视频播放器 -->
+          <div class="player-wrap">
+            <div id="yt-player"></div>
+            <div id="player-fallback" class="player-fallback hidden">
+              <div class="fallback-inner">
+                <p class="fallback-title">原声视频暂时无法加载</p>
+                <p class="fallback-desc">若当前网络无法直连 YouTube，可直接使用下方「朗读精听」逐句学习，或在浏览器开启代理后刷新重试。</p>
+                <div class="fallback-actions">
+                  <button id="btn-fallback-tts" class="btn btn-primary" type="button">朗读当前句</button>
+                  <button id="btn-fallback-retry" class="btn btn-ghost" type="button">重试加载视频</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 进度条与控制栏 -->
+          <div class="player-controls">
+            <div class="progress-row">
+              <span id="time-current" class="time-text">0:00</span>
+              <div id="progress-track" class="progress-track" role="slider" aria-label="播放进度" tabindex="0">
+                <div id="progress-fill" class="progress-fill"></div>
+                <div id="progress-thumb" class="progress-thumb"></div>
+              </div>
+              <span id="time-duration" class="time-text">0:00</span>
+            </div>
+
+            <div class="controls-row">
+              <div class="ctrl-group">
+                <button id="btn-prev" class="icon-btn" title="上一句 (←)" type="button">⏮</button>
+                <button id="btn-play" class="icon-btn icon-btn-play" title="播放/暂停 (Space)" type="button">▶</button>
+                <button id="btn-next" class="icon-btn" title="下一句 (→)" type="button">⏭</button>
+                <button id="btn-loop" class="chip-btn" title="单句循环 (R)" type="button">单句循环</button>
+                <button id="btn-tts" class="chip-btn" title="美音朗读当前句" type="button">朗读</button>
+              </div>
+              <div class="ctrl-group">
+                <select id="speed-select" class="speed-select" aria-label="倍速">
+                  <option value="0.75">0.75x</option>
+                  <option value="0.9">0.9x</option>
+                  <option value="1" selected>1.0x</option>
+                  <option value="1.25">1.25x</option>
+                  <option value="1.5">1.5x</option>
+                </select>
+                <div class="mode-switch" role="group" aria-label="字幕模式">
+                  <button class="mode-btn active" data-mode="bilingual" type="button">双语</button>
+                  <button class="mode-btn" data-mode="en" type="button">英文</button>
+                  <button class="mode-btn" data-mode="blind" type="button">盲听</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 实时标色字幕区（1:1 复刻衬线英文 + 柔和中文） -->
+          <div id="subtitle-stage" class="subtitle-stage" aria-live="polite">
+            <p id="sub-en" class="sub-en">点击播放开始原声精读</p>
+            <p id="sub-zh" class="sub-zh"></p>
+            <button id="btn-reveal-blind" class="btn-reveal hidden" type="button">点击查看本句字幕</button>
+          </div>
+
+          <!-- 底部动态词卡区（1:1 复刻参考视频号底部高亮词卡） -->
+          <div class="active-cards-wrap">
+            <div class="active-cards-head">
+              <span class="active-cards-label">本句核心词</span>
+              <span class="active-cards-hint">点击任意单词可查释义与发音</span>
+            </div>
+            <div id="active-word-cards" class="active-word-cards"></div>
+          </div>
+        </div>
+
+        <!-- 词表等级开关条 -->
+        <div class="legend-bar" aria-label="词汇等级高亮筛选">
+          <span class="legend-label">词表标色</span>
+          <button class="level-chip active" data-level="cet4" type="button"><i class="dot dot-cet4"></i>CET-4 四级</button>
+          <button class="level-chip active" data-level="cet6" type="button"><i class="dot dot-cet6"></i>CET-6 六级</button>
+          <button class="level-chip active" data-level="ielts" type="button"><i class="dot dot-ielts"></i>IELTS / 考研</button>
+          <button class="level-chip active" data-level="nawl" type="button"><i class="dot dot-nawl"></i>NAWL 学术</button>
+          <button class="level-chip active" data-level="ai" type="button"><i class="dot dot-ai"></i>AI 科技</button>
+        </div>
+      </section>
+
+      <!-- 右侧：全文跟读稿 / 本期词表 -->
+      <aside class="side-col">
+        <div class="side-card">
+          <div class="side-tabs" role="tablist">
+            <button class="side-tab active" data-tab="transcript" role="tab" type="button">全文精读</button>
+            <button class="side-tab" data-tab="wordlist" role="tab" type="button">本期词表 <span id="speech-vocab-count" class="tab-badge">0</span></button>
+            <button class="side-tab" data-tab="info" role="tab" type="button">演讲简介</button>
+          </div>
+
+          <div id="panel-transcript" class="side-panel active">
+            <div id="transcript-list" class="transcript-list"></div>
+          </div>
+
+          <div id="panel-wordlist" class="side-panel">
+            <div class="wordlist-toolbar">
+              <input id="wordlist-search" class="search-input" type="search" placeholder="筛选本期词汇或释义…" />
+              <button id="btn-save-all-speech" class="btn btn-ghost btn-sm" type="button">全部加入生词本</button>
+            </div>
+            <div id="speech-wordlist" class="speech-wordlist"></div>
+          </div>
+
+          <div id="panel-info" class="side-panel">
+            <div id="speech-info-body" class="info-body"></div>
+            <div class="shortcuts-box">
+              <h3>键盘快捷键</h3>
+              <ul>
+                <li><kbd>Space</kbd> 播放 / 暂停</li>
+                <li><kbd>←</kbd> / <kbd>→</kbd> 上一句 / 下一句</li>
+                <li><kbd>R</kbd> 开启或关闭单句循环</li>
+                <li><kbd>B</kbd> 切换盲听 / 双语模式</li>
+                <li><kbd>S</kbd> 朗读当前句子（美音）</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- 单词详情浮层弹窗 -->
+  <div id="word-popover" class="word-popover hidden" role="dialog" aria-label="单词详情">
+    <div class="popover-top">
+      <div>
+        <span id="pop-word" class="pop-word"></span>
+        <span id="pop-phonetic" class="pop-phonetic"></span>
+      </div>
+      <button id="pop-close" class="pop-close" type="button" aria-label="关闭">×</button>
+    </div>
+    <div id="pop-levels" class="pop-levels"></div>
+    <p id="pop-meaning" class="pop-meaning"></p>
+    <p id="pop-context" class="pop-context"></p>
+    <div class="pop-actions">
+      <button id="pop-speak" class="btn btn-ghost btn-sm" type="button">🔊 美音朗读</button>
+      <button id="pop-save" class="btn btn-primary btn-sm" type="button">☆ 加入生词本</button>
+    </div>
+  </div>
+
+  <!-- 生词本侧抽屉 -->
+  <div id="vocab-drawer-backdrop" class="modal-backdrop hidden"></div>
+  <aside id="vocab-drawer" class="drawer hidden" aria-label="我的生词本">
+    <div class="drawer-head">
+      <h2>我的生词本 <span id="drawer-count" class="count-pill">0</span></h2>
+      <div class="drawer-head-actions">
+        <button id="btn-flashcard-toggle" class="btn btn-primary-soft btn-sm" type="button">闪卡自测</button>
+        <button id="btn-export-vocab" class="btn btn-ghost btn-sm" type="button">导出 TXT</button>
+        <button id="btn-close-drawer" class="icon-btn" type="button" aria-label="关闭">×</button>
+      </div>
+    </div>
+
+    <div id="drawer-list-view" class="drawer-body">
+      <div class="drawer-filters">
+        <select id="drawer-level-filter" class="speed-select">
+          <option value="all">全部等级</option>
+          <option value="cet4">CET-4 四级</option>
+          <option value="cet6">CET-6 六级</option>
+          <option value="ielts">IELTS / 考研</option>
+          <option value="nawl">NAWL 学术</option>
+          <option value="ai">AI 科技</option>
+        </select>
+        <input id="drawer-search" class="search-input" type="search" placeholder="搜索生词…" />
+      </div>
+      <div id="drawer-vocab-list" class="drawer-vocab-list"></div>
+    </div>
+
+    <div id="drawer-flashcard-view" class="drawer-body hidden">
+      <div class="flashcard-progress">
+        <span id="fc-counter">0 / 0</span>
+        <button id="btn-fc-exit" class="btn btn-ghost btn-sm" type="button">返回列表</button>
+      </div>
+      <div id="flashcard-box" class="flashcard-box" tabindex="0">
+        <div class="fc-front">
+          <div id="fc-word" class="fc-word"></div>
+          <div id="fc-phonetic" class="fc-phonetic"></div>
+          <div id="fc-levels" class="pop-levels"></div>
+          <p class="fc-tip">点击卡片翻转查看释义与原句</p>
+        </div>
+        <div class="fc-back hidden">
+          <p id="fc-meaning" class="fc-meaning"></p>
+          <p id="fc-context" class="fc-context"></p>
+        </div>
+      </div>
+      <div class="fc-actions">
+        <button id="btn-fc-prev" class="btn btn-ghost" type="button">上一个</button>
+        <button id="btn-fc-speak" class="btn btn-primary-soft" type="button">🔊 发音</button>
+        <button id="btn-fc-next" class="btn btn-primary" type="button">下一个</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 导入新演讲弹窗 -->
+  <div id="import-modal-backdrop" class="modal-backdrop hidden"></div>
+  <div id="import-modal" class="modal hidden" role="dialog" aria-labelledby="import-title">
+    <div class="modal-head">
+      <h2 id="import-title">导入新演讲</h2>
+      <button id="btn-close-import" class="icon-btn" type="button" aria-label="关闭">×</button>
+    </div>
+    <form id="import-form" class="modal-body">
+      <label class="field">
+        <span>YouTube 视频链接或 ID *</span>
+        <input id="imp-url" type="text" required placeholder="例如 https://www.youtube.com/watch?v=xxxxxxxxxxx" />
+      </label>
+      <div class="field-row">
+        <label class="field">
+          <span>演讲者 *</span>
+          <input id="imp-speaker" type="text" required placeholder="例如 Dario Amodei" />
+        </label>
+        <label class="field">
+          <span>年份</span>
+          <input id="imp-year" type="text" placeholder="2025" value="2025" />
+        </label>
+      </div>
+      <div class="field-row">
+        <label class="field">
+          <span>场合 / 机构</span>
+          <input id="imp-venue" type="text" placeholder="例如 TED / Stanford" />
+        </label>
+        <label class="field">
+          <span>标题 *</span>
+          <input id="imp-title" type="text" required placeholder="例如 AI 将如何重塑科学研究" />
+        </label>
+      </div>
+      <label class="field">
+        <span>字幕内容 *（支持 SRT 格式，或每行一句英文 + 可选「| 中文翻译」）</span>
+        <textarea id="imp-subs" rows="6" required placeholder="示例（逐行）：
+Intelligence is the most powerful force in history. | 智能是历史上最强大的力量。
+We must build systems that remain aligned with human values. | 我们必须构建与人类价值观保持一致的系统。
+
+也支持直接粘贴标准 SRT 字幕文本。"></textarea>
+      </label>
+      <p id="imp-error" class="form-error hidden"></p>
+      <div class="modal-actions">
+        <button id="btn-cancel-import" class="btn btn-ghost" type="button">取消</button>
+        <button class="btn btn-primary" type="submit">保存并开始学习</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Toast 提示 -->
+  <div id="toast" class="toast hidden" role="status"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
