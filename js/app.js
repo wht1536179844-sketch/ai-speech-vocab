@@ -317,7 +317,9 @@ function renderSpeechHeader(speech) {
   el.metaVenue.textContent = speech.venue || "公开演讲";
   el.speechTitle.textContent = speech.title;
   const dur = Math.max(0, Math.round((speech.clipEnd || 0) - (speech.clipStart || 0)));
-  el.speechMetaLine.textContent = `原声 · 非 AI 配音 · 片段 ${dur}s · 词表：CET-4 / CET-6 / IELTS / NAWL / AI`;
+  const count = speech.segments ? speech.segments.length : 0;
+  const label = speech.isFull ? "完整演讲" : "完整章节";
+  el.speechMetaLine.textContent = `原声 · 非 AI 配音 · ${label} ${formatTime(dur)} · ${count} 句精读 · 词表：CET-4 / CET-6 / IELTS / NAWL / AI`;
   el.timeDuration.textContent = formatTime(dur);
 }
 
@@ -669,7 +671,6 @@ function createYtPlayer() {
       videoId: speech.youtubeId,
       playerVars: {
         start: Math.floor(speech.clipStart || 0),
-        end: Math.ceil(speech.clipEnd || 0) || undefined,
         rel: 0,
         modestbranding: 1,
         playsinline: 1,
@@ -711,7 +712,6 @@ function loadSpeechIntoPlayer(speech) {
     state.player.cueVideoById({
       videoId: speech.youtubeId,
       startSeconds: speech.clipStart || 0,
-      endSeconds: speech.clipEnd || undefined,
     });
     state.player.setPlaybackRate(state.playbackRate);
     el.btnPlay.textContent = "▶";
@@ -727,12 +727,17 @@ function startSyncTimer() {
     if (!speech || !speech.segments.length) return;
     const cur = state.player.getCurrentTime();
     const start = speech.clipStart || 0;
-    const end = speech.clipEnd || speech.segments[speech.segments.length - 1].end;
+    const clipEnd = speech.clipEnd || speech.segments[speech.segments.length - 1].end;
+    const playerDur = typeof state.player.getDuration === "function" ? state.player.getDuration() : 0;
+    const end = playerDur > clipEnd ? playerDur : clipEnd;
     const dur = Math.max(1, end - start);
     const pct = Math.max(0, Math.min(100, ((cur - start) / dur) * 100));
     el.progressFill.style.width = `${pct}%`;
     el.progressThumb.style.left = `${pct}%`;
     el.timeCurrent.textContent = formatTime(cur - start);
+    if (playerDur > 0 && el.timeDuration) {
+      el.timeDuration.textContent = formatTime(Math.max(clipEnd - start, playerDur - start));
+    }
 
     // 单句循环
     if (state.loopSegment && state.isPlaying) {
@@ -741,6 +746,17 @@ function startSyncTimer() {
         state.player.seekTo(seg.start, true);
         return;
       }
+    }
+
+    // 播放超过最后一句精读字幕时友好提示（允许自由顺播原片）
+    const lastSeg = speech.segments[speech.segments.length - 1];
+    if (lastSeg && cur > lastSeg.end + 1.5 && state.isPlaying) {
+      el.subEn.classList.remove("hidden");
+      el.subZh.classList.remove("hidden");
+      el.btnRevealBlind.classList.add("hidden");
+      el.subEn.textContent = "精读字幕已结束，视频继续播放中";
+      el.subZh.textContent = "可继续观看完整原片，或点击右侧任意句子回听精读。";
+      return;
     }
 
     // 匹配当前句子索引
@@ -942,7 +958,9 @@ function bindEvents() {
     const rect = el.progressTrack.getBoundingClientRect();
     const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
     const start = speech.clipStart || 0;
-    const end = speech.clipEnd || speech.segments[speech.segments.length - 1].end;
+    const clipEnd = speech.clipEnd || speech.segments[speech.segments.length - 1].end;
+    const playerDur = state.playerReady && typeof state.player?.getDuration === "function" ? state.player.getDuration() : 0;
+    const end = playerDur > clipEnd ? playerDur : clipEnd;
     const target = start + ratio * (end - start);
     if (state.playerReady && state.player?.seekTo) {
       state.player.seekTo(target, true);
